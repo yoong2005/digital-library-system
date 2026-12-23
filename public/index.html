@@ -284,7 +284,6 @@ setInterval(() => {
   document.getElementById('clock').textContent = 'KL (MYT): ' + new Date().toLocaleString('en-GB', { hour12: false });
 }, 1000);
 
-// Auto-restore login on refresh
 window.addEventListener('DOMContentLoaded', () => {
   const saved = localStorage.getItem('sc_user');
   if (saved) {
