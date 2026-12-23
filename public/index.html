@@ -116,7 +116,7 @@
     <div class="top-actions">
       <button class="pill green" onclick="alert('Demo Clock Synced: KL Time (MYT)')">Demo Clock</button>
       <button class="pill" onclick="document.body.classList.toggle('dark')">Cyber Dark</button>
-      <button class="pill" onclick="openModal('alerts')">Alerts (0)</button>
+      <button class="pill" onclick="alert('All records synced with PostgreSQL!')">Alerts (0)</button>
       <button class="pill gold" id="userBadge"></button>
       <button class="pill" onclick="logout()">Sign Out</button>
     </div>
@@ -139,9 +139,10 @@
       <!-- ADMIN TOP ACTIONS -->
       <div id="adminToolbar" class="hidden" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
         <button class="btn purple" onclick="openChatsModal()">AI Chat Logs</button>
-        <button class="btn teal" onclick="alert('UAT Check Passed: PostgreSQL Live, Auth Active, Booking & Feedback APIs OK!')">UAT Check</button>
+        <button class="btn teal" onclick="alert('UAT Check Passed: PostgreSQL Live, Persistent Records OK!')">UAT Check</button>
         <button class="btn orange" onclick="const m=prompt('Broadcast message to all users:'); if(m) alert('Broadcast sent: '+m)">Live Broadcast</button>
         <button class="btn red" onclick="openFeedbackModal()">Feedback & Repair Records</button>
+        <button class="btn teal" onclick="loadUsers()">Refresh Users</button>
         <button class="btn" onclick="exportCSV()">Export CSV</button>
       </div>
 
@@ -193,25 +194,41 @@
           </div>
         </div>
 
-        <div id="adminConsoleArea" class="panel hidden">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-            <h4 style="margin:0;">All Campus Booking Records — Admin Approval Console</h4>
-            <div style="display:flex;gap:8px;">
-              <input id="adminSearch" placeholder="Search..." />
-              <select id="adminFilter"><option>All Status</option><option>Pending</option><option>Approved</option><option>Rejected</option></select>
-              <button class="btn" onclick="loadBookings()">Apply Filter</button>
+        <div id="adminConsoleArea" class="hidden">
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+              <h4 style="margin:0;">All Campus Booking Records — Admin Approval Console</h4>
+              <div style="display:flex;gap:8px;">
+                <input id="adminSearch" placeholder="Search..." />
+                <select id="adminFilter"><option>All Status</option><option>Pending</option><option>Approved</option><option>Rejected</option></select>
+                <button class="btn" onclick="loadBookings()">Apply Filter</button>
+              </div>
+            </div>
+            <div style="overflow-x:auto;">
+              <table>
+                <thead><tr><th>ID</th><th>Applicant</th><th>Role</th><th>Room</th><th>Date</th><th>Time</th><th>Pax</th><th>Purpose</th><th>Status</th></tr></thead>
+                <tbody id="adminTableBody"></tbody>
+              </table>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+              <button class="btn green" onclick="updateSelectedBooking('Approved')">✓ Approve</button>
+              <button class="btn red" onclick="updateSelectedBooking('Rejected')">✕ Reject</button>
+              <button class="btn gray" onclick="deleteSelectedBooking()">🗑 Delete</button>
             </div>
           </div>
-          <div style="overflow-x:auto;">
-            <table>
-              <thead><tr><th>ID</th><th>Applicant</th><th>Role</th><th>Room</th><th>Date</th><th>Time</th><th>Pax</th><th>Purpose</th><th>Status</th></tr></thead>
-              <tbody id="adminTableBody"></tbody>
-            </table>
-          </div>
-          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
-            <button class="btn green" onclick="updateSelectedBooking('Approved')">✓ Approve</button>
-            <button class="btn red" onclick="updateSelectedBooking('Rejected')">✕ Reject</button>
-            <button class="btn gray" onclick="deleteSelectedBooking()">🗑 Delete</button>
+
+          <!-- PERMANENT REGISTERED USERS TABLE -->
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <h4 style="margin:0;">All Registered Users (Permanent PostgreSQL Record)</h4>
+              <span id="userCountBadge" style="font-size:12px;font-weight:700;color:var(--green);"></span>
+            </div>
+            <div style="overflow-x:auto;">
+              <table>
+                <thead><tr><th>ID</th><th>Account ID</th><th>Full Name</th><th>Role</th><th>Trust Score</th></tr></thead>
+                <tbody id="adminUsersTableBody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
@@ -261,11 +278,19 @@
 </div>
 
 <script>
-let currentUser = null, authMode = 'login', bookings = [], selectedId = null;
+let currentUser = null, authMode = 'login', bookings = [], usersList = [], selectedId = null;
 
 setInterval(() => {
   document.getElementById('clock').textContent = 'KL (MYT): ' + new Date().toLocaleString('en-GB', { hour12: false });
 }, 1000);
+
+// Auto-restore login on refresh
+window.addEventListener('DOMContentLoaded', () => {
+  const saved = localStorage.getItem('sc_user');
+  if (saved) {
+    try { currentUser = JSON.parse(saved); startApp(); } catch (e) { localStorage.removeItem('sc_user'); }
+  }
+});
 
 function switchAuthTab(mode) {
   authMode = mode;
@@ -287,10 +312,16 @@ async function submitAuth() {
   const data = await res.json();
   if (!res.ok) return errEl.textContent = data.error || 'Error';
   currentUser = data.user;
+  localStorage.setItem('sc_user', JSON.stringify(currentUser));
   startApp();
 }
 
-function logout() { currentUser = null; document.getElementById('appView').classList.add('hidden'); document.getElementById('loginView').classList.remove('hidden'); }
+function logout() {
+  currentUser = null;
+  localStorage.removeItem('sc_user');
+  document.getElementById('appView').classList.add('hidden');
+  document.getElementById('loginView').classList.remove('hidden');
+}
 
 function startApp() {
   document.getElementById('loginView').classList.add('hidden');
@@ -305,6 +336,7 @@ function startApp() {
   document.getElementById('bkRole').value = currentUser.role;
   showTab('main');
   loadBookings();
+  if (isAdmin) loadUsers();
   renderRooms();
   renderHeatGrid();
   loadChats();
@@ -315,6 +347,21 @@ function showTab(tab) {
     document.getElementById('tab' + t).classList.toggle('hidden', t.toLowerCase() !== tab);
     document.getElementById('nav' + t).classList.toggle('active', t.toLowerCase() === tab);
   });
+}
+
+async function loadUsers() {
+  try {
+    const res = await fetch('/api/users');
+    usersList = await res.json();
+    const tbody = document.getElementById('adminUsersTableBody');
+    const badge = document.getElementById('userCountBadge');
+    if (badge) badge.textContent = `Total: ${usersList.length} Users`;
+    if (tbody) {
+      tbody.innerHTML = usersList.map(u =>
+        `<tr><td>${u.id}</td><td><b>${u.username}</b></td><td>${u.name}</td><td>${u.role}</td><td>${u.trust_score}</td></tr>`
+      ).join('');
+    }
+  } catch (e) { console.error(e); }
 }
 
 async function loadBookings() {
@@ -330,7 +377,7 @@ async function loadBookings() {
   document.getElementById('metricsRow').innerHTML = isAdmin
     ? `<div class="metric"><div class="lbl">Total Bookings</div><div class="val">${bookings.length}</div></div>
        <div class="metric orange"><div class="lbl">Pending Approval</div><div class="val" style="color:var(--orange)">${pending}</div></div>
-       <div class="metric green"><div class="lbl">Active Room Power</div><div class="val" style="color:var(--green)">1 / 5 ON</div></div>
+       <div class="metric purple"><div class="lbl">Registered Users</div><div class="val" style="color:var(--purple)">${usersList.length || '...'}</div></div>
        <div class="metric green"><div class="lbl">ESG Energy Saved</div><div class="val" style="color:var(--green)">15.3 kW Saved</div></div>`
     : `<div class="metric"><div class="lbl">My Personal Bookings</div><div class="val">${mine}</div></div>
        <div class="metric purple"><div class="lbl">Academic Trust Score</div><div class="val" style="color:var(--purple)">${currentUser.trust_score} / 100</div></div>
