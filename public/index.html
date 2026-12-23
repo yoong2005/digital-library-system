@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Campus 2030 Pro</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0a101e; color: #f1f4f9; margin: 0; padding: 24px; }
+    .card { background: #121d32; border: 1px solid #d4aa38; border-radius: 12px; padding: 20px; max-width: 900px; margin: 0 auto 20px; }
+    h1 { color: #d4aa38; margin-top: 0; }
+    input, select, button { padding: 10px; border-radius: 8px; border: 1px solid #334155; font-size: 14px; }
+    input, select { background: #0f172a; color: #fff; }
+    button { background: #d4aa38; color: #0a101e; font-weight: bold; cursor: pointer; border: none; }
+    button:hover { opacity: 0.9; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border-bottom: 1px solid #334155; padding: 10px; text-align: left; }
+    th { color: #d4aa38; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>✦ Smart Campus 2030 Pro</h1>
+    <p>Room Booking System (Connected to Render PostgreSQL Database)</p>
+    <div class="grid">
+      <input id="applicant" placeholder="Your Name" />
+      <select id="role"><option>Student</option><option>Lecturer</option></select>
+      <select id="room">
+        <option>Lecture Room A</option>
+        <option>Lecture Room B</option>
+        <option>Computer Lab</option>
+        <option>Discussion Room</option>
+        <option>Multipurpose Hall</option>
+      </select>
+      <input id="date" type="date" />
+      <input id="start" type="time" value="09:00" />
+      <input id="end" type="time" value="10:00" />
+    </div>
+    <button onclick="submitBooking()">Submit Booking</button>
+  </div>
+
+  <div class="card">
+    <h2>Live Database Bookings</h2>
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Applicant</th><th>Role</th><th>Room</th><th>Date</th><th>Time</th><th>Status</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <script>
+    async function loadBookings() {
+      const res = await fetch('/api/bookings');
+      const data = await res.json();
+      const tbody = document.getElementById('rows');
+      tbody.innerHTML = data.map(b => `
+        <tr>
+          <td>#${b.id}</td>
+          <td>${b.applicant}</td>
+          <td>${b.role}</td>
+          <td>${b.room}</td>
+          <td>${b.date}</td>
+          <td>${b.start_time} - ${b.end_time}</td>
+          <td>${b.status}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function submitBooking() {
+      const body = {
+        applicant: document.getElementById('applicant').value.trim(),
+        role: document.getElementById('role').value,
+        room: document.getElementById('room').value,
+        date: document.getElementById('date').value,
+        start_time: document.getElementById('start').value,
+        end_time: document.getElementById('end').value
+      };
+      if (!body.applicant || !body.date) return alert('Please enter your name and date!');
+      await fetch('/api/bookings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      loadBookings();
+    }
+
+    loadBookings();
+  </script>
+</body>
+</html>
